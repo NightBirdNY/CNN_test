@@ -4,15 +4,12 @@ import numpy as np  # Veri şekillendirme için NumPy'ı ekliyoruz
 import matplotlib.pyplot as plt
 import os
 from sklearn.model_selection import train_test_split
-
-# ==============================================================================
 # HİPERPARAMETRELER VE AYARLAR - İlk CNN Modelimiz
-# ==============================================================================
+
 MODEL_NAME = "model_1"
 EPOCHS = 15  # CNN'ler genellikle daha az epoch'ta daha iyi öğrenir
 BATCH_SIZE = 32
 LEARNING_RATE = 0.001
-# ==============================================================================
 
 # 1. SONUÇLARIN KAYDEDİLECEĞİ KLASÖRÜ OLUŞTURMA
 output_dir = os.path.join('results', MODEL_NAME)
@@ -27,15 +24,11 @@ print("\nFashion MNIST veri seti yükleniyor...")
 x_train_full = x_train_full / 255.0
 x_test = x_test / 255.0
 
-# ==============================================================================
 # YENİ VE ÖNEMLİ ADIM: VERİYİ CNN İÇİN YENİDEN ŞEKİLLENDİRME
-# ------------------------------------------------------------------------------
 # (num_samples, 28, 28) -> (num_samples, 28, 28, 1)
-# Sona eklediğimiz '1', resimlerin siyah-beyaz (tek kanallı) olduğunu belirtir.
 x_train_full = np.expand_dims(x_train_full, -1)
 x_test = np.expand_dims(x_test, -1)
 print(f"Veri, CNN için yeniden şekillendirildi. Yeni şekil: {x_train_full.shape}")
-# ==============================================================================
 
 # Eğitim ve Doğrulama setlerini ayırma
 x_train, x_val, y_train, y_val = train_test_split(
@@ -49,13 +42,11 @@ model = keras.Sequential([
     keras.layers.Input(shape=(28, 28, 1)),
 
     # 1. EVRİŞİM BLOĞU
-    # 32 adet 3x3'lük filtre ile resimdeki temel özellikleri (kenarlar vb.) arar
+    # 32 adet 3x3'lük filtre
     keras.layers.Conv2D(filters=32, kernel_size=(3, 3), activation='relu'),
-    # Bulunan özelliklerin en belirgin olanlarını alarak haritayı 2x2 küçültür
     keras.layers.MaxPooling2D(pool_size=(2, 2)),
 
     # 2. EVRİŞİM BLOĞU
-    # 64 adet filtre ile ilk blokta bulunan basit özelliklerden daha karmaşık desenler arar
     keras.layers.Conv2D(filters=64, kernel_size=(3, 3), activation='relu'),
     keras.layers.MaxPooling2D(pool_size=(2, 2)),
 
@@ -77,7 +68,7 @@ model.compile(optimizer=optimizer,
               metrics=['accuracy'])
 model.summary()
 
-# 4. MODELİ EĞİTME ve GERİ KALAN ADIMLAR... (Tamamen aynı)
+# 4. MODELİ EĞİTME ve GERİ KALAN ADIMLAR
 print(f"\n'{MODEL_NAME}' modeli eğitiliyor...")
 history = model.fit(x_train, y_train,
                     epochs=EPOCHS,

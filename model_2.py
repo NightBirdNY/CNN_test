@@ -1,21 +1,17 @@
 import tensorflow as tf
-# Artık sadece 'tf' importu yeterli, 'keras' için 'tf.keras' kullanacağız
 import numpy as np
 import matplotlib.pyplot as plt
 import os
 from sklearn.model_selection import train_test_split
-import io  # model.summary() çıktısını yakalamak için eklendi
-from contextlib import redirect_stdout  # model.summary() çıktısını yakalamak için eklendi
+import io
+from contextlib import redirect_stdout
 import datetime
 
-# ==============================================================================
 # HİPERPARAMETRELER VE AYARLAR
-# ==============================================================================
 MODEL_NAME = "model_2"
 EPOCHS = 20
 BATCH_SIZE = 64
 LEARNING_RATE = 0.001
-# ==============================================================================
 
 # 1. SONUÇLARIN KAYDEDİLECEĞİ KLASÖRÜ OLUŞTURMA
 output_dir = os.path.join('results', MODEL_NAME)
@@ -83,9 +79,7 @@ model_save_path = os.path.join(output_dir, f'{MODEL_NAME}.keras')
 model.save(model_save_path)
 print(f"\nEğitilmiş model şuraya kaydedildi: {model_save_path}")
 
-# ==============================================================================
 # YENİ BÖLÜM: SONUÇLARI METİN DOSYASINA YAZDIRMA
-# ==============================================================================
 print("Sonuçlar metin dosyasına yazdırılıyor...")
 summary_path = os.path.join(output_dir, f'{MODEL_NAME}_summary.txt')
 
@@ -124,12 +118,10 @@ with open(summary_path, 'w', encoding='utf-8') as f:
     f.write("=" * 50 + "\n")
 
 print(f"Özet başarıyla '{summary_path}' dosyasına kaydedildi.")
-# ==============================================================================
 
 # 7. GRAFİKLERİ OLUŞTURMA VE KAYDETME
 print("Eğitim grafikleri oluşturuluyor ve kaydediliyor...")
 plt.figure(figsize=(12, 5))
-# ... (Grafik kodunun geri kalanı aynı)
 plt.subplot(1, 2, 1)
 plt.plot(history.history['accuracy'], label='Eğitim Başarımı')
 plt.plot(history.history['val_accuracy'], label='Doğrulama Başarımı')
