@@ -12,7 +12,7 @@ MODEL_ADI = "model_7"
 EPOCHS = 60
 BATCH_SIZE = 64
 
-output_dir = 'model_7'
+output_dir = 'results/model_7'
 os.makedirs(output_dir, exist_ok=True)
 print(f"Tüm çıktılar '{output_dir}' klasörüne kaydedilecek.")
 
