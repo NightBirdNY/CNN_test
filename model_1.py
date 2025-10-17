@@ -1,104 +1,150 @@
-import tensorflow as tf
-from tensorflow import keras
-import numpy as np  # Veri şekillendirme için NumPy'ı ekliyoruz
-import matplotlib.pyplot as plt
+# Gerekli Kütüphaneler
 import os
+import keras
+import numpy as np
+import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
-# HİPERPARAMETRELER VE AYARLAR - İlk CNN Modelimiz
+from keras.models import Sequential
+from keras.layers import Conv2D, MaxPooling2D, Dense, Flatten, Dropout
 
-MODEL_NAME = "model_1"
-EPOCHS = 15  # CNN'ler genellikle daha az epoch'ta daha iyi öğrenir
-BATCH_SIZE = 32
-LEARNING_RATE = 0.001
+# ==============================================================================
+# 1. YAPILANDIRMA BÖLÜMÜ - DENEYLER İÇİN BU BÖLÜMÜ DEĞİŞTİRİN
+# ==============================================================================
+MODEL_ADI = "model_1"
+EPOCHS = 15  # Epoch sayısını buradan değiştir
+BATCH_SIZE = 64 # Batch boyutunu buradan değiştir
+DROPOUT_RATE = 0.3 # Dropout oranını buradan değiştir
 
-# 1. SONUÇLARIN KAYDEDİLECEĞİ KLASÖRÜ OLUŞTURMA
-output_dir = os.path.join('results', MODEL_NAME)
-os.makedirs(output_dir, exist_ok=True)
-print(f"Modelin sonuçları '{output_dir}' klasörüne kaydedilecek.")
+# ==============================================================================
+# 2. SONUÇLARIN KAYDEDİLECEĞİ KLASÖRLERİ OLUŞTURMA
+# ==============================================================================
+# Ana sonuçlar klasörü
+results_dir = "results"
+if not os.path.exists(results_dir):
+    os.makedirs(results_dir)
 
-# 2. VERİ SETİNİ YÜKLEME VE HAZIRLAMA
-print("\nFashion MNIST veri seti yükleniyor...")
-(x_train_full, y_train_full), (x_test, y_test) = keras.datasets.fashion_mnist.load_data()
+# Modele özgü klasör
+model_dir = os.path.join(results_dir, MODEL_ADI)
+if not os.path.exists(model_dir):
+    os.makedirs(model_dir)
 
-# Normalizasyon
-x_train_full = x_train_full / 255.0
-x_test = x_test / 255.0
+# Kaydedilecek dosyaların yolları
+model_path = os.path.join(model_dir, f"{MODEL_ADI}.keras")
+summary_path = os.path.join(model_dir, f"{MODEL_ADI}_summary.txt")
+loss_plot_path = os.path.join(model_dir, f"{MODEL_ADI}_loss_plot.png")
+accuracy_plot_path = os.path.join(model_dir, f"{MODEL_ADI}_accuracy_plot.png")
 
-# YENİ VE ÖNEMLİ ADIM: VERİYİ CNN İÇİN YENİDEN ŞEKİLLENDİRME
-# (num_samples, 28, 28) -> (num_samples, 28, 28, 1)
-x_train_full = np.expand_dims(x_train_full, -1)
-x_test = np.expand_dims(x_test, -1)
-print(f"Veri, CNN için yeniden şekillendirildi. Yeni şekil: {x_train_full.shape}")
+# ==============================================================================
+# 3. VERİ SETİNİ YÜKLEME VE HAZIRLAMA
+# ==============================================================================
+fashion_mnist = keras.datasets.fashion_mnist
+(train_images, train_labels), (test_images, test_labels) = fashion_mnist.load_data()
 
-# Eğitim ve Doğrulama setlerini ayırma
-x_train, x_val, y_train, y_val = train_test_split(
-    x_train_full, y_train_full, test_size=0.2, random_state=42
+# Veri setini eğitim ve doğrulama olarak bölme
+train_images, validation_images, train_labels, validation_labels = train_test_split(
+    train_images, train_labels, train_size=0.8, random_state=42 # random_state eklemek tekrarlanabilir sonuçlar sağlar
 )
 
-# 3. CNN MODELİNİ OLUŞTURMA VE DERLEME
-print("\nCNN modeli oluşturuluyor...")
-model = keras.Sequential([
-    # Input shape'i (28, 28, 1) olarak güncelliyoruz
-    keras.layers.Input(shape=(28, 28, 1)),
+# Özellik ölçeklendirme (Piksel değerlerini 0-1 arasına getirme)
+train_images = train_images / 255.0
+validation_images = validation_images / 255.0
+test_images = test_images / 255.0
 
-    # 1. EVRİŞİM BLOĞU
-    # 32 adet 3x3'lük filtre
-    keras.layers.Conv2D(filters=32, kernel_size=(3, 3), activation='relu'),
-    keras.layers.MaxPooling2D(pool_size=(2, 2)),
+# Görüntüleri CNN için uygun formata getirme (kanal ekleme)
+train_images = train_images.reshape(-1, 28, 28, 1)
+validation_images = validation_images.reshape(-1, 28, 28, 1)
+test_images = test_images.reshape(-1, 28, 28, 1)
 
-    # 2. EVRİŞİM BLOĞU
-    keras.layers.Conv2D(filters=64, kernel_size=(3, 3), activation='relu'),
-    keras.layers.MaxPooling2D(pool_size=(2, 2)),
+# Sınıf isimleri (isteğe bağlı, tahmin kısmında kullanılabilir)
+class_name = ['tshirt', 'pantalon', 'kazak', 'elbise', 'ceket', 'sandalet', 'gömlek', 'spor ayakkabı', 'canta', 'cizme']
 
-    # SINIFLANDIRMA BLOĞU
-    # Elde edilen 2D özellik haritalarını tek boyutlu bir vektöre düzleştirir
-    keras.layers.Flatten(),
-    # Sınıflandırma için tam bağlantılı katman
-    keras.layers.Dense(64, activation='relu'),
-    # Overfitting'i önlemek için Dropout
-    keras.layers.Dropout(0.5),
-    # 10 sınıf için çıkış katmanı
-    keras.layers.Dense(10, activation='softmax')
-])
+# ==============================================================================
+# 4. MODEL OLUŞTURMA
+# ==============================================================================
+model = Sequential()
 
-# Modeli Derleme
-optimizer = keras.optimizers.Adam(learning_rate=LEARNING_RATE)
-model.compile(optimizer=optimizer,
-              loss='sparse_categorical_crossentropy',
-              metrics=['accuracy'])
-model.summary()
+# Evrişimli Katman 1
+model.add(Conv2D(32, kernel_size=(3, 3), activation='relu', input_shape=(28, 28, 1)))
+model.add(MaxPooling2D(pool_size=(2, 2))) # Boyut küçültme ve özellik belirginleştirme
 
-# 4. MODELİ EĞİTME ve GERİ KALAN ADIMLAR
-print(f"\n'{MODEL_NAME}' modeli eğitiliyor...")
-history = model.fit(x_train, y_train,
-                    epochs=EPOCHS,
-                    batch_size=BATCH_SIZE,
-                    validation_data=(x_val, y_val))
+# Evrişimli Katman 2
+model.add(Conv2D(64, kernel_size=(3, 3), activation='relu'))
+model.add(MaxPooling2D(pool_size=(2, 2))) # Tekrar boyut küçültme
 
-print("\nModel test verisi ile değerlendiriliyor...")
-test_loss, test_accuracy = model.evaluate(x_test, y_test, verbose=2)
-print(f"\nTest Başarımı (Accuracy): {test_accuracy:.4f}")
-model_save_path = os.path.join(output_dir, f'{MODEL_NAME}.keras')
-model.save(model_save_path)
-print(f"\nEğitilmiş model şuraya kaydedildi: {model_save_path}")
-print("Eğitim grafikleri oluşturuluyor ve kaydediliyor...")
-plt.figure(figsize=(12, 5))
-plt.subplot(1, 2, 1)
-plt.plot(history.history['accuracy'], label='Eğitim Başarımı')
-plt.plot(history.history['val_accuracy'], label='Doğrulama Başarımı')
-plt.title(f'{MODEL_NAME} - Model Başarımı')
-plt.ylabel('Başarım (Accuracy)')
-plt.xlabel('Epoch')
-plt.legend(loc='lower right')
-plt.subplot(1, 2, 2)
-plt.plot(history.history['loss'], label='Eğitim Kaybı')
-plt.plot(history.history['val_loss'], label='Doğrulama Kaybı')
-plt.title(f'{MODEL_NAME} - Model Kaybı')
+# Düzleştirme Katmanı
+model.add(Flatten())
+
+# Tam Bağlantı Katmanı
+model.add(Dense(128, activation='relu')) # Nöron sayısı artırıldı
+model.add(Dropout(DROPOUT_RATE)) # Aşırı öğrenmeyi önlemek için Dropout katmanı
+
+# Çıkış Katmanı
+model.add(Dense(10, activation='softmax'))
+
+# Modeli derleme
+model.compile(optimizer='adam', loss='sparse_categorical_crossentropy', metrics=['accuracy'])
+
+# ==============================================================================
+# 5. MODEL ÖZETİNİ DOSYAYA KAYDETME
+# ==============================================================================
+with open(summary_path, 'w') as f:
+    # model.summary() çıktısını dosyaya yazdırma
+    model.summary(print_fn=lambda x: f.write(x + '\n'))
+print(f"Model özeti '{summary_path}' dosyasına kaydedildi.")
+
+# ==============================================================================
+# 6. MODELİ EĞİTME
+# ==============================================================================
+print(f"\n'{MODEL_ADI}' modeli eğitiliyor...")
+history = model.fit(
+    train_images,
+    train_labels,
+    epochs=EPOCHS,
+    batch_size=BATCH_SIZE,
+    validation_data=(validation_images, validation_labels)
+)
+print("Model eğitimi tamamlandı.")
+
+# ==============================================================================
+# 7. MODELİ KAYDETME
+# ==============================================================================
+model.save(model_path)
+print(f"Eğitilmiş model '{model_path}' dosyasına kaydedildi.")
+
+# ==============================================================================
+# 8. EĞİTİM GRAFİKLERİNİ OLUŞTURMA VE KAYDETME
+# ==============================================================================
+
+# Kayıp Grafiği
+plt.figure(figsize=(10, 5))
+plt.title(f'{MODEL_ADI} - Kayıp Grafiği (Loss)')
+plt.plot(history.history['loss'], color='blue', label='Eğitim Kaybı')
+plt.plot(history.history['val_loss'], color='orange', label='Doğrulama Kaybı')
+plt.xlabel('Epochs')
 plt.ylabel('Kayıp (Loss)')
-plt.xlabel('Epoch')
-plt.legend(loc='upper right')
-plt.tight_layout()
-plot_save_path = os.path.join(output_dir, f'{MODEL_NAME}_plots.png')
-plt.savefig(plot_save_path)
-print(f"Grafikler şuraya kaydedildi: {plot_save_path}")
-plt.show()
+plt.legend()
+plt.savefig(loss_plot_path)
+plt.close() # Grafiği ekranda göstermeden kapatır
+print(f"Kayıp grafiği '{loss_plot_path}' dosyasına kaydedildi.")
+
+
+# Doğruluk Grafiği
+plt.figure(figsize=(10, 5))
+plt.title(f'{MODEL_ADI} - Sınıflandırma Doğruluğu (Accuracy)')
+plt.plot(history.history['accuracy'], color='blue', label='Eğitim Doğruluğu')
+plt.plot(history.history['val_accuracy'], color='orange', label='Doğrulama Doğruluğu')
+plt.xlabel('Epochs')
+plt.ylabel('Doğruluk (Accuracy)')
+plt.legend()
+plt.savefig(accuracy_plot_path)
+plt.close() # Grafiği ekranda göstermeden kapatır
+print(f"Doğruluk grafiği '{accuracy_plot_path}' dosyasına kaydedildi.")
+
+
+# ==============================================================================
+# 9. MODELİ TEST VERİSİYLE DEĞERLENDİRME
+# ==============================================================================
+test_loss, test_acc = model.evaluate(test_images, test_labels, verbose=0)
+print("\nTest sonuçları:")
+print(f"Test Kaybı: {test_loss:.4f}")
+print(f"Test Doğruluğu: {test_acc:.4f}")
